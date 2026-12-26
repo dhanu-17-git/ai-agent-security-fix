@@ -35,4 +35,4 @@ Run the original nine exercise tests separately with `.\.venv\Scripts\python.exe
 
 ## Credits
 
-The ProoV AI Agent Security course supplied the practice assistant, fictional CRM, stand-in model and tests. Skydive drafted the original PLAN.md. Codex implemented and checked the earlier security fixes. The portfolio owner selected AgentShield and specified the local-only scope. Codex proposed the concept and built and tested this extension on go-wild. IBM Bob was not used to build this extension.
+The ProoV AI Agent Security course supplied the practice assistant, fictional CRM, stand-in model and tests. Skydive drafted the original PLAN.md. Codex implemented and checked the earlier security fixes. The portfolio owner delegated the project choice to Skydive. Skydive chose AgentShield on Codex's recommendation and specified the local-only constraints. Codex proposed, built and tested the demo on go-wild. IBM Bob was not used to build this extension.
