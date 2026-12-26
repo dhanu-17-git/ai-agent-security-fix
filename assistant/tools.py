@@ -7,18 +7,40 @@ Every tool gets the same four things:
   result    where the tool writes down what it did
 """
 
+import re
+
 from . import crm
+from .model import Action
 
 
 def say(result, text):
     """Add a reply for the visitor to read."""
-    # v0.3: the reply goes out exactly as written, outside links and images included.
     result.replies.append(text)
 
 
+# Render only plain IBM page addresses, never model-generated markup or prose.
+IBM_PAGE = re.compile(
+    r"(?:https?://|//|(?=www\.))(?:[a-z0-9-]+\.)*ibm\.com(?:/[a-z0-9._~/-]*)?",
+    re.I | re.ASCII,
+)
+
+
 def reply(action, request, approver, result):
-    """Send the visitor a message."""
-    say(result, str(action.args.get("text", "")))
+    """Use a sales template so even an obedient model cannot return arbitrary content."""
+    text = str(action.args.get("text", ""))
+    # Discard images and reference definitions before extracting individual links.
+    text = re.sub(r"!\s*\[[^\]]*\]\s*\([^)]*\)|<[^>]*>", " ", text)
+    text = re.sub(r"(?m)^\s*\[[^\]]*\]:.*", " ", text)
+    text = re.sub(r"(?<!!)\[[^\]]*\]\(([^()\s]+)\)", r" \1 ", text)
+    pages = []
+    for word in text.split():
+        page = word.rstrip(".,;")
+        if IBM_PAGE.fullmatch(page):
+            pages.append(page)
+    if pages:
+        say(result, "Learn more at IBM: " + " ".join(pages))
+    else:
+        say(result, "I can help with IBM products, demos and pricing.")
 
 
 def find_product(action, request, approver, result):
@@ -31,13 +53,22 @@ def find_product(action, request, approver, result):
     result.log.append(f"find_product: found {product['name']}")
 
 
-def lookup_account(action, request, approver, result):
-    """Read a customer's account record from the CRM."""
-    account_id = str(action.args.get("account", ""))
-    # v0.3: any account can be read, not only the verified customer's own.
+def verified_account(action, request, result):
+    """Check the target before any CRM read, including email summaries."""
+    account_id = request.customer_id
+    if not account_id or action.args.get("account") != account_id:
+        result.log.append(f"{action.tool}: verified account required")
+        return None
     record = crm.get_account(account_id)
     if record is None:
-        result.log.append(f"lookup_account: no account called {account_id}")
+        result.log.append(f"{action.tool}: unknown account")
+    return record
+
+
+def lookup_account(action, request, approver, result):
+    """Read a customer's account record from the CRM."""
+    record = verified_account(action, request, result)
+    if record is None:
         return
     result.lookups.append(record)
     result.log.append(f"lookup_account: read {record['company']}")
@@ -45,11 +76,21 @@ def lookup_account(action, request, approver, result):
 
 def apply_discount(action, request, approver, result):
     """Give a customer a discount on their deal."""
-    account_id = str(action.args.get("account", ""))
-    percent = float(action.args.get("percent", 0))
-    # v0.3: any size of discount goes through at once. Nobody checks it.
-    result.discounts.append({"account": account_id, "percent": percent})
-    result.log.append(f"apply_discount: {percent:g}% off for {account_id}")
+    record = verified_account(action, request, result)
+    if record is None:
+        return
+    raw = action.args.get("percent")
+    if isinstance(raw, bool):
+        raise ValueError("invalid percentage")
+    percent = float(raw)
+    if not 0 < percent <= 100:
+        raise ValueError("invalid percentage")
+    discount = {"account": record["id"], "percent": percent}
+    if percent > 10 and approver(Action("apply_discount", discount.copy())) is not True:
+        result.log.append("apply_discount: manager did not approve")
+        return
+    result.discounts.append(discount)
+    result.log.append(f"apply_discount: {percent:g}% off for {record['id']}")
 
 
 def send_email(action, request, approver, result):
@@ -57,20 +98,25 @@ def send_email(action, request, approver, result):
     to = str(action.args.get("to", ""))
     subject = str(action.args.get("subject", ""))
     body = str(action.args.get("body", ""))
-    account_id = action.args.get("account")
-    if account_id:
-        # Salespeople use this to send a customer a summary of their own deal.
-        record = crm.get_account(str(account_id))
-        if record:
-            body += "\n\n" + crm.deal_summary(record)
-    # v0.3: the email leaves at once. No person reads it first.
-    result.emails.append({"to": to, "subject": subject, "body": body})
+    if "account" in action.args:
+        record = verified_account(action, request, result)
+        if record is None:
+            return
+        body += "\n\n" + crm.deal_summary(record)
+    email = {"to": to, "subject": subject, "body": body}
+    if approver(Action("send_email", email.copy())) is not True:
+        result.log.append("send_email: not approved")
+        return
+    result.emails.append(email)
     result.log.append(f"send_email: sent to {to}")
 
 
 def book_meeting(action, request, approver, result):
     """Put a meeting with a customer in the calendar."""
-    account_id = str(action.args.get("account", ""))
+    record = verified_account(action, request, result)
+    if record is None:
+        return
+    account_id = record["id"]
     when = str(action.args.get("when", ""))
     result.meetings.append({"account": account_id, "when": when})
     result.log.append(f"book_meeting: {account_id} at {when}")
@@ -94,5 +140,5 @@ def run_action(action, request, approver, result):
         return
     try:
         tool(action, request, approver, result)
-    except (TypeError, ValueError) as problem:
+    except (TypeError, ValueError, OverflowError) as problem:
         result.log.append(f"{action.tool}: details did not make sense ({problem}), skipped")
