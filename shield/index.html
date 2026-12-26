@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentShield · Simulation lab</title>
+<link rel="stylesheet" href="/lab.css">
+<script defer src="/lab.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><span data-icon="shield"></span>AgentShield</div>
+<span class="divider"></span><span class="sub">AI security playground</span>
+<span class="local"><i></i>Local only</span>
+<button id="help"><span data-icon="help"></span>Guide</button>
+</div></header>
+<main class="wrap">
+<div class="intro"><div><h1>Simulation lab</h1>
+<p>See how a sales agent handles risky requests and everyday tasks.</p></div>
+<button id="run"><span data-icon="play"></span>Run simulation</button></div>
+<div class="layout">
+<aside><div class="row"><h2>Scenarios</h2><b>06</b></div>
+<nav id="list" aria-label="Scenarios"></nav>
+<div class="note"><span data-icon="box"></span><div><strong>Sandbox environment</strong><p>Fictional accounts and simulated actions. No external calls.</p></div></div>
+</aside>
+<section>
+<div id="map">
+<div class="row"><span class="eyebrow">Execution path</span><span id="status" role="status"></span></div>
+<div class="path">
+<svg class="wires" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 40H600" stroke-dasharray="4 5"/>
+<path d="M0 40H70L96 14H190L216 40H384L410 66H504L530 40H600 M0 40H100L126 66H168L194 40H406L432 14H474L500 40H600" opacity=".4"/>
+<path class="pulse" d="M0 40H300" stroke-dasharray="12 288"/>
+</svg>
+<div><span data-icon="chat"></span><strong id="source"></strong></div>
+<div><span data-icon="shield"></span><strong id="guard"></strong></div>
+<div><span id="destination"></span><strong id="target"></strong></div>
+</div></div>
+<div class="panel">
+<div class="row tabs"><button id="summary" aria-pressed="true">Decision trace</button>
+<button id="raw" aria-pressed="false">Raw evidence</button></div>
+<div id="content"></div>
+</div>
+</section>
+</div>
+</main>
+<dialog><div class="row"><h2>How to use AgentShield</h2><button id="close">Close</button></div>
+<p>Select a scenario to run it locally. Use Run simulation to repeat it. Each run starts fresh.</p>
+<p>Open Raw evidence to compare the input with the model context, proposed tools and actual results. The exercise model follows explicit ACTION lines.</p>
+<p>For email and discounts, inspect the preview, then approve or deny. A preview declines the action internally and your choice reruns the same request. Nothing is sent, booked or saved outside the simulation.</p>
+</dialog>
+</body></html>
